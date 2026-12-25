@@ -46,7 +46,7 @@ struct Conn
   Builds a `Conn` from a parsed request. `path` and `query` come from
   `request.uri`. A request with no query has `""` as its `query`.
   """
-  fn from_request(request: Request) -> Conn
+  def from_request(request: Request) -> Conn
     Conn{
       body: request.body,
       headers: request.headers,
@@ -63,7 +63,7 @@ struct Conn
   Returns the path parameter bound by the matched route pattern,
   like `id` for the pattern `/sessions/:id`.
   """
-  fn param(self, name: String) -> Option<String>
+  def param(self, name: String) -> Option<String>
     for pair in self.path_params
       (key, value) = pair
 
@@ -81,7 +81,7 @@ struct Conn
   so `tag[]` is the parameter named `tag[]`. Use `query_values` when
   a name can repeat.
   """
-  fn query_param(self, name: String) -> Option<String>
+  def query_param(self, name: String) -> Option<String>
     for pair in self.query_params
       (key, value) = pair
 
@@ -98,7 +98,7 @@ struct Conn
   `["a", "b"]` for `tag` in `?tag=a&tag=b`. Empty when the name is
   absent.
   """
-  fn query_values(self, name: String) -> List<String>
+  def query_values(self, name: String) -> List<String>
     values: List<String> = []
 
     for pair in self.query_params
@@ -115,7 +115,7 @@ struct Conn
   @doc """
   Returns a request header value.
   """
-  fn get_header(self, name: String) -> Option<String>
+  def get_header(self, name: String) -> Option<String>
     self.headers.get(name)
   end
 
@@ -124,7 +124,7 @@ struct Conn
   Sets the response status and body without touching headers. A
   `String` body is stored as its UTF-8 bytes.
   """
-  fn resp(self, status: Status, body: Binary | String) -> Conn
+  def resp(self, status: Status, body: Binary | String) -> Conn
     self.resp_body =
       match body
         bytes: Binary -> bytes
@@ -138,7 +138,7 @@ struct Conn
   @doc """
   Sets a response header, replacing any existing value.
   """
-  fn put_resp_header(self, name: String, value: String) -> Conn
+  def put_resp_header(self, name: String, value: String) -> Conn
     self.resp_headers = self.resp_headers.set(name, value)
     self
   end
@@ -146,14 +146,14 @@ struct Conn
   @doc """
   Responds with a JSON body and matching content headers.
   """
-  fn json<T: JSON.Encoding>(self, status: Status, value: T) -> Conn
+  def json<T: JSON.Encoding>(self, status: Status, value: T) -> Conn
     self.with_body(status, JSON.encode(value), "application/json")
   end
 
   @doc """
   Responds with a plain text body and matching content headers.
   """
-  fn text(self, status: Status, body: String) -> Conn
+  def text(self, status: Status, body: String) -> Conn
     self.with_body(status, body, "text/plain; charset=utf-8")
   end
 
@@ -161,7 +161,7 @@ struct Conn
   Marks the conn as done. The router runs no further middleware or
   handler after a halted conn.
   """
-  fn halt(self) -> Conn
+  def halt(self) -> Conn
     self.halted = true
     self
   end
@@ -172,7 +172,7 @@ struct Conn
   respond. Sets `Content-Length` from the byte size of the body when
   the response headers have none.
   """
-  fn to_response(self) -> Response
+  def to_response(self) -> Response
     headers = self.resp_headers
 
     if headers.get("Content-Length").none?()
@@ -187,7 +187,7 @@ struct Conn
     }
   end
 
-  priv fn with_body(self, status: Status, body: String, content_type: String)
+  priv def with_body(self, status: Status, body: String, content_type: String)
     -> Conn
 
     self.resp_body = body.to_binary()

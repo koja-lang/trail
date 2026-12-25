@@ -6,7 +6,7 @@ alias URI.Error as URIError
 # Builds a request for `target`, a path with an optional query. The
 # target splits at the first `?` and is not checked, so a test can
 # give a target that a parser rejects.
-priv fn request(method: Method, target: String) -> Request
+priv def request(method: Method, target: String) -> Request
   parts = target.split("?")
   query: Option<String> = Option.None
 
@@ -31,6 +31,6 @@ priv fn request(method: Method, target: String) -> Request
 end
 
 # A conn as a handler sees it, with the path and query decoded.
-priv fn decoded(method: Method, target: String) -> Conn ! URIError
+priv def decoded(method: Method, target: String) -> Conn ! URIError
   try decode(Conn.from_request(request(method, target)))
 end
