@@ -39,27 +39,27 @@ alias Trail.Conn
 alias Trail.Rejection
 alias Trail.Router
 
-fn health(conn: Conn) -> Conn
+def health(conn: Conn) -> Conn
   conn.text(Status.ok(), "healthy")
 end
 
-fn show_session(conn: Conn) -> Conn
+def show_session(conn: Conn) -> Conn
   id = conn.param("id").or("")
   conn.text(Status.ok(), "session " <> id)
 end
 
-fn require_auth(conn: Conn) -> Conn
+def require_auth(conn: Conn) -> Conn
   match conn.get_header("Authorization")
     Option.Some(_) -> conn
     Option.None -> conn.text(Status.unauthorized(), "no credentials").halt()
   end
 end
 
-fn reject(conn: Conn, rejection: Rejection) -> Conn
+def reject(conn: Conn, rejection: Rejection) -> Conn
   conn.text(rejection.status(), "rejected: #{rejection.status().reason()}")
 end
 
-fn build_router -> Router
+def build_router -> Router
   Router{}
     .use(&require_auth/1)
     .on_reject(&reject/2)
@@ -67,7 +67,7 @@ fn build_router -> Router
     .get("/sessions/:id", &show_session/1)
 end
 
-fn serve(router: Router, request: Request) -> Response
+def serve(router: Router, request: Request) -> Response
   router.dispatch(request)
 end
 ```
@@ -76,7 +76,7 @@ end
 
 - **`Conn` is a value.** Handlers transform it and return it. There is no hidden connection state, so handlers are plain functions that tests can call directly.
 - **Dependencies arrive by closure capture.** `Conn` carries no application context slot. A handler that needs a store captures it when the route table is built, so each handler declares exactly what it uses.
-- **Middleware and handlers share one shape**, `fn (Conn) -> Conn`. Middleware registered with `use` runs in order before the matched handler. `conn.halt()` stops the pipeline and sends the response as-is.
+- **Middleware and handlers share one shape**, `(Conn -> Conn)`. Middleware registered with `use` runs in order before the matched handler. `conn.halt()` stops the pipeline and sends the response as-is.
 - **Decoding happens once, before middleware.** `Router.dispatch` fills `conn.path_segments` and `conn.query_params` with the decoded forms and keeps `conn.path` and `conn.query` as the wire strings. A request that does not decode never reaches middleware.
 
 ## Responses

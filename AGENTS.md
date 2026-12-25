@@ -12,7 +12,7 @@ per file in `src/`. `default_reject` is public only because the
 `reject` field default names it, and `@doc false` keeps it out of the
 docs.
 
-`Conn` is a value. Handlers and middleware are `fn (Conn) -> Conn`,
+`Conn` is a value. Handlers and middleware are `(Conn -> Conn)`,
 and dependencies reach a handler by closure capture, never through a
 slot on the conn. `Router.dispatch` decodes the path and query once,
 before middleware, into `path_segments` and `query_params`. The raw

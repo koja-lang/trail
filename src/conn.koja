@@ -10,12 +10,12 @@ One HTTP exchange as a value. A `Conn` starts as the parsed request
 and accumulates the response as handlers transform it.
 
 ```
-fn show(conn: Conn) -> Conn
+def show(conn: Conn) -> Conn
   conn.json(Status.ok(), "hello")
 end
 ```
 
-Handlers and middleware share one shape, `fn (Conn) -> Conn`, so a
+Handlers and middleware share one shape, `(Conn -> Conn)`, so a
 pipeline is just function application. `halt` marks the conn done
 and stops `Router` from running anything after the current step.
 
