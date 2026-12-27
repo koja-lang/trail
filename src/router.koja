@@ -111,14 +111,14 @@ struct Router
   never sees a request that failed to decode.
   """
   def dispatch(self, request: Request) -> Response
-    reject = self.reject
     conn = Conn.from_request(request)
 
     conn =
       match decode(conn)
         Result.Ok(decoded) -> decoded
         Result.Err(err) ->
-          return reject(conn, Rejection.BadRequest(err)).to_response()
+          return self.reject.apply(conn, Rejection.BadRequest(err))
+            .to_response()
       end
 
     for middleware in self.middleware
@@ -126,7 +126,7 @@ struct Router
         return conn.to_response()
       end
 
-      conn = middleware(conn)
+      conn = middleware.apply(conn)
     end
 
     if conn.halted
@@ -140,8 +140,7 @@ struct Router
         Option.Some(params) ->
           if route.method == conn.method
             conn.path_params = params
-            handler = route.handler
-            return handler(conn).to_response()
+            return route.handler.apply(conn).to_response()
           end
 
           found = found.append(route.method)
@@ -152,7 +151,7 @@ struct Router
     end
 
     if found.empty?()
-      return reject(conn, Rejection.NotFound).to_response()
+      return self.reject.apply(conn, Rejection.NotFound).to_response()
     end
 
     allowed = allow_list(found)
@@ -160,7 +159,7 @@ struct Router
       "Allow",
       String.join(allowed.map(m -> m.to_string()), ", "),
     )
-    reject(conn, Rejection.MethodNotAllowed(allowed)).to_response()
+    self.reject.apply(conn, Rejection.MethodNotAllowed(allowed)).to_response()
   end
 end
 
