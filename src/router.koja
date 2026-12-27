@@ -9,7 +9,7 @@ One registered route. A method, a segmented path pattern, and the
 handler to run on a match.
 """
 struct Route
-  handler: fn (Conn) -> Conn
+  handler: (Conn -> Conn)
   method: Method
   segments: List<String>
 end
@@ -18,7 +18,7 @@ impl Equality for Route
   @doc """
   Compares the method and path pattern. The handler does not take part.
   """
-  fn equals?(self, other: Route) -> Bool
+  def equals?(self, other: Route) -> Bool
     self.method == other.method and self.segments == other.segments
   end
 end
@@ -47,15 +47,15 @@ all is a 404. The default renders the status reason as plain text.
 `on_reject` replaces it.
 """
 struct Router
-  middleware: List<fn (Conn) -> Conn> = []
-  reject: fn (Conn, Rejection) -> Conn = &default_reject/2
+  middleware: List<(Conn -> Conn)> = []
+  reject: (Conn, Rejection -> Conn) = &default_reject/2
   routes: List<Route> = []
 
   @doc """
   Appends a middleware function. Middleware runs for every request,
   matched or not, in registration order.
   """
-  fn use(self, middleware: fn (Conn) -> Conn) -> Router
+  def use(self, middleware: (Conn -> Conn)) -> Router
     self.middleware = self.middleware.append(middleware)
     self
   end
@@ -64,35 +64,35 @@ struct Router
   Replaces the function that renders a `Rejection`. The router has
   already set the `Allow` header on the conn for `MethodNotAllowed`.
   """
-  fn on_reject(self, handler: fn (Conn, Rejection) -> Conn) -> Router
+  def on_reject(self, handler: (Conn, Rejection -> Conn)) -> Router
     self.reject = handler
     self
   end
 
-  fn delete(self, pattern: String, handler: fn (Conn) -> Conn) -> Router
+  def delete(self, pattern: String, handler: (Conn -> Conn)) -> Router
     self.route(Method.Delete, pattern, handler)
   end
 
-  fn get(self, pattern: String, handler: fn (Conn) -> Conn) -> Router
+  def get(self, pattern: String, handler: (Conn -> Conn)) -> Router
     self.route(Method.Get, pattern, handler)
   end
 
-  fn patch(self, pattern: String, handler: fn (Conn) -> Conn) -> Router
+  def patch(self, pattern: String, handler: (Conn -> Conn)) -> Router
     self.route(Method.Patch, pattern, handler)
   end
 
-  fn post(self, pattern: String, handler: fn (Conn) -> Conn) -> Router
+  def post(self, pattern: String, handler: (Conn -> Conn)) -> Router
     self.route(Method.Post, pattern, handler)
   end
 
-  fn put(self, pattern: String, handler: fn (Conn) -> Conn) -> Router
+  def put(self, pattern: String, handler: (Conn -> Conn)) -> Router
     self.route(Method.Put, pattern, handler)
   end
 
   @doc """
   Registers a route for an arbitrary method.
   """
-  fn route(self, method: Method, pattern: String, handler: fn (Conn) -> Conn)
+  def route(self, method: Method, pattern: String, handler: (Conn -> Conn))
     -> Router
 
     route = Route{
@@ -110,15 +110,15 @@ struct Router
   rejects goes through `reject` instead of a handler. Middleware
   never sees a request that failed to decode.
   """
-  fn dispatch(self, request: Request) -> Response
-    reject = self.reject
+  def dispatch(self, request: Request) -> Response
     conn = Conn.from_request(request)
 
     conn =
       match decode(conn)
         Result.Ok(decoded) -> decoded
         Result.Err(err) ->
-          return reject(conn, Rejection.BadRequest(err)).to_response()
+          return self.reject.apply(conn, Rejection.BadRequest(err))
+            .to_response()
       end
 
     for middleware in self.middleware
@@ -126,7 +126,7 @@ struct Router
         return conn.to_response()
       end
 
-      conn = middleware(conn)
+      conn = middleware.apply(conn)
     end
 
     if conn.halted
@@ -140,8 +140,7 @@ struct Router
         Option.Some(params) ->
           if route.method == conn.method
             conn.path_params = params
-            handler = route.handler
-            return handler(conn).to_response()
+            return route.handler.apply(conn).to_response()
           end
 
           found = found.append(route.method)
@@ -152,7 +151,7 @@ struct Router
     end
 
     if found.empty?()
-      return reject(conn, Rejection.NotFound).to_response()
+      return self.reject.apply(conn, Rejection.NotFound).to_response()
     end
 
     allowed = allow_list(found)
@@ -160,7 +159,7 @@ struct Router
       "Allow",
       String.join(allowed.map(m -> m.to_string()), ", "),
     )
-    reject(conn, Rejection.MethodNotAllowed(allowed)).to_response()
+    self.reject.apply(conn, Rejection.MethodNotAllowed(allowed)).to_response()
   end
 end
 
@@ -169,7 +168,7 @@ impl Equality for Router
   Compares registered route patterns. Handlers and middleware do not
   take part.
   """
-  fn equals?(self, other: Router) -> Bool
+  def equals?(self, other: Router) -> Bool
     self.routes == other.routes
   end
 end
@@ -177,7 +176,7 @@ end
 # Splits a path into its segments, so "/sessions/abc" becomes
 # ["sessions", "abc"]. Empty segments drop out, so trailing slashes
 # are tolerated.
-priv fn split_segments(path: String) -> List<String>
+priv def split_segments(path: String) -> List<String>
   segments: List<String> = List.new()
 
   for segment in path.split("/")
@@ -193,7 +192,7 @@ end
 # query. Each path segment decodes on its own, so an encoded slash
 # stays inside its segment. Query pairs split at the first `=`, and
 # `+` reads as a space before percent decoding, as in form encoding.
-priv fn decode(conn: Conn) -> Conn ! URIError
+priv def decode(conn: Conn) -> Conn ! URIError
   segments: List<String> = []
 
   for segment in split_segments(conn.path)
@@ -213,19 +212,19 @@ priv fn decode(conn: Conn) -> Conn ! URIError
   conn
 end
 
-priv fn decode_pair(pair: String) -> (String, String) ! URIError
+priv def decode_pair(pair: String) -> (String, String) ! URIError
   parts = pair.split("=")
   key = parts.get(0).or("")
   value = String.join(parts.slice(1, parts.length() - 1), "=")
   (try decode_form(key), try decode_form(value))
 end
 
-priv fn decode_form(text: String) -> String ! URIError
+priv def decode_form(text: String) -> String ! URIError
   try URI.decode(text.replace("+", " "))
 end
 
 # Every method a route table can hold, in `Allow` header order.
-priv fn all_methods -> List<Method>
+priv def all_methods -> List<Method>
   [
     Method.Connect,
     Method.Delete,
@@ -241,13 +240,13 @@ priv fn all_methods -> List<Method>
 end
 
 # Sorts and deduplicates the methods that matched a path.
-priv fn allow_list(found: List<Method>) -> List<Method>
+priv def allow_list(found: List<Method>) -> List<Method>
   all_methods().filter(method -> found.any?(m -> m == method))
 end
 
 # Matches path segments against pattern segments, binding `:name`
 # parameters. Returns the bindings, or None when the shapes differ.
-priv fn bind_params(pattern: List<String>, path: List<String>)
+priv def bind_params(pattern: List<String>, path: List<String>)
   -> Option<List<(String, String)>>
 
   if pattern.length() != path.length()
@@ -275,7 +274,7 @@ end
 
 # Public only because the `reject` field default names it.
 @doc false
-fn default_reject(conn: Conn, rejection: Rejection) -> Conn
+def default_reject(conn: Conn, rejection: Rejection) -> Conn
   status = rejection.status()
   conn.text(status, status.reason())
 end

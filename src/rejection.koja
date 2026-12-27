@@ -21,7 +21,7 @@ enum Rejection
   @doc """
   The status this rejection answers with.
   """
-  fn status(self) -> Status
+  def status(self) -> Status
     match self
       Rejection.BadRequest(_) -> Status.bad_request()
       Rejection.MethodNotAllowed(_) -> Status.method_not_allowed()

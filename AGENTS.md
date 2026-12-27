@@ -12,7 +12,7 @@ per file in `src/`. `default_reject` is public only because the
 `reject` field default names it, and `@doc false` keeps it out of the
 docs.
 
-`Conn` is a value. Handlers and middleware are `fn (Conn) -> Conn`,
+`Conn` is a value. Handlers and middleware are `(Conn -> Conn)`,
 and dependencies reach a handler by closure capture, never through a
 slot on the conn. `Router.dispatch` decodes the path and query once,
 before middleware, into `path_segments` and `query_params`. The raw
@@ -62,6 +62,6 @@ Set `KOJA_DIAGNOSTICS=short` to print each diagnostic on one line.
   new value, so rebind the result, as in `list = list.append(42)`.
 - `-> T ! E` declares a fallible function. `try expr` unwraps or
   propagates the error, `fail e` returns an error, and
-  `expr rescue e -> handler` handles it inline.
+  `expr rescue e -> handler end` handles it inline.
 - Files in one package share a namespace. Same-package code needs no
   imports. Use `alias Pkg.Type` to shorten external package paths.
