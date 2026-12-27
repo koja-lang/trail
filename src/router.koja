@@ -177,7 +177,7 @@ end
 # ["sessions", "abc"]. Empty segments drop out, so trailing slashes
 # are tolerated.
 priv def split_segments(path: String) -> List<String>
-  segments: List<String> = List.new()
+  segments: List<String> = []
 
   for segment in path.split("/")
     if not segment.empty?()
@@ -253,7 +253,7 @@ priv def bind_params(pattern: List<String>, path: List<String>)
     return Option.None
   end
 
-  params: List<(String, String)> = List.new()
+  params: List<(String, String)> = []
 
   for index in Range{start: 0, stop: pattern.length() - 1}
     expected = pattern.get(index).or("")
